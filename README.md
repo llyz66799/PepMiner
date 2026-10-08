@@ -8,9 +8,9 @@ PepMiner is a computational framework for the automated, iterative design of
 peptide binders against a protein target of interest. Given a target structure
 and a user-defined designable region for the binder, the framework cycles
 between backbone generation (**AlphaFold3** or **Protenix**, optionally
-augmented by **RFdiffusion**), sequence design (**ProteinMPNN**), inverse
-folding scoring (**ESM-IF**), structure prediction-based validation and
-confidence filtering (**ipTM**) with pLDDT-guided masking, generating
+augmented by **RFdiffusion**), sequence design (**ProteinMPNN**; candidates can
+additionally be rescored with **ESM-IF**), structure prediction-based
+validation and confidence filtering (**ipTM**) with pLDDT-guided masking, generating
 successive generations of candidate peptides until a target number of
 high-confidence designs is reached. An optional screening module ranks the
 final designs by a consensus of Rosetta interface energetics (dG), EHIGN-PLA
@@ -29,8 +29,9 @@ applied to previously completed design runs.
 
 **Iterative design.** Each round couples backbone generation (AlphaFold3 or
 Protenix, optionally augmented by RFdiffusion), sequence design with
-ProteinMPNN, ESM-IF scoring, validation by structure prediction, and ipTM
-filtering; the lowest-confidence positions of retained designs are masked
+ProteinMPNN (candidates are ranked by their ProteinMPNN scores, or
+optionally rescored with ESM-IF), validation by structure prediction, and
+ipTM filtering; the lowest-confidence positions of retained designs are masked
 (pLDDT-guided) to seed the next generation.
 
 **Affinity screening.** The optional screening module ranks the final candidate
@@ -105,6 +106,7 @@ Start from the annotated `config/config_template.yaml`; key sections:
 | `inputs` | target name, patterns file, MSA templates (AF3/Protenix) |
 | `identity` | lineage-id tag, serial/batch width |
 | `backbone`, `sequence_design`, `structure_prediction`, `filter` | per-round design parameters (counts, temperatures, top-N, thresholds, masking) |
+| `esm_scoring` | candidate ranking: `enabled` (false = ProteinMPNN scores; true = ESM-IF rescoring), `chain` |
 | `storage.cleanup` | tiered cleanup: `minimal` / `standard` / `aggressive` (+ overrides) |
 | `safety` | `forbidden_roots` (trees the pipeline refuses to write into) |
 | `screening` | screening: `enabled`, `source` (`final`/`history`), env names, parameters |
@@ -113,7 +115,7 @@ Patterns files define the designable regions of the binder:
 
 ```json
 [ {"id": "pep1", "pattern": "X{10-15}"} ]                 // free 10–15-mer
-[ {"id": "pep1", "pattern": "EVQX{8-12}WVRQX{2-5}"} ]   // scaffolded design
+[ {"id": "pep1", "pattern": "EVQ...X{8-12}WVRQ...X{6-18}..."} ]   // scaffolded design
 ```
 
 ## Usage

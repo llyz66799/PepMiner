@@ -322,11 +322,17 @@ def main():
 
     print("\n" + "="*30)
     print(f"Done. Success: {success_count}, Fail: {fail_count}, Skipped: {skipped_count}")
-    
+
     if errors:
         print("\n[Error Logs Top 10]:")
-        for err in errors[:10]: 
+        for err in errors[:10]:
             print(err)
+
+    # Abort when every task failed, so the pipeline stops here
+    if fail_count and not success_count:
+        raise SystemExit(
+            f"ESM scoring failed for all {fail_count} task(s) - see error logs above"
+        )
 
 if __name__ == "__main__":
     main()

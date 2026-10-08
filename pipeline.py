@@ -170,6 +170,7 @@ class UnifiedPipeline:
         self.initial_inputs = self.config['inputs']
         self.tools = self.config['tools']
         self.scripts = self.config['scripts']
+        self.esm_enabled = bool((self.config.get('esm_scoring') or {}).get('enabled', False))
 
         # Start Detection
         self.detect_start_round()
@@ -1043,8 +1044,15 @@ class UnifiedPipeline:
         self._cleanup("mpnn_done")
 
     # ------------------------------------------------------------------ esm
+    def scores_csv_dir(self, round_dir):
+        """CSV directory feeding the top-N selector (ESM-IF or ProteinMPNN scores)."""
+        if self.esm_enabled:
+            return os.path.join(round_dir, "esm_out", "log_likehood_score_seq")
+        return os.path.join(round_dir, "mpnn_scores")
+
     def step_esm(self):
-        logging.info(f"--- Round {self.round}: Step ESM ---")
+        mode = "ESM-IF" if self.esm_enabled else "ProteinMPNN"
+        logging.info(f"--- Round {self.round}: Step Scores ({mode}) ---")
         round_dir = self.get_round_dir()
         pdb_root = os.path.join(round_dir, "backbone_pdb")
         fa_root = os.path.join(round_dir, "mpnn_out")
@@ -1055,17 +1063,24 @@ class UnifiedPipeline:
             target_count = len(glob.glob(os.path.join(fa_root, "**", "*.fa"), recursive=True))
 
         if target_count == 0:
-            logging.warning("No input FASTA files for ESM found. Skipping.")
+            logging.warning("No input FASTA files for scoring found. Skipping.")
             return
 
-        if not self.check_skip_step(os.path.join(out_dir, "log_likehood_score_seq"), "*.csv", target_count, "ESM", deep=True):
-            os.makedirs(out_dir, exist_ok=True)
-            cmd = (f"python {self.get_abs_path(self.scripts['esm_scoring'])} "
-                   f"--pdb_root {pdb_root} --fasta_root {fa_root} "
-                   f"--esm_dir {self.get_abs_path(self.tools['esm_if_dir'])} "
-                   f"--out_dir {out_dir} --chain {self.config['esm_scoring']['chain']} "
-                   f"--gpus {self.config['gpu_ids']} --tasks_per_gpu {self.config['tasks_per_gpu']}")
-            self.run_command(cmd, self.envs['inverse'])
+        csv_dir = self.scores_csv_dir(round_dir)
+        if not self.check_skip_step(csv_dir, "*.csv", target_count, mode, deep=True):
+            if self.esm_enabled:
+                os.makedirs(out_dir, exist_ok=True)
+                cmd = (f"python {self.get_abs_path(self.scripts['esm_scoring'])} "
+                       f"--pdb_root {pdb_root} --fasta_root {fa_root} "
+                       f"--esm_dir {self.get_abs_path(self.tools['esm_if_dir'])} "
+                       f"--out_dir {out_dir} --chain {self.config['esm_scoring']['chain']} "
+                       f"--gpus {self.config['gpu_ids']} --tasks_per_gpu {self.config['tasks_per_gpu']}")
+                self.run_command(cmd, self.envs['inverse'])
+            else:
+                script = self.scripts.get('mpnn_scoring', 'filter/log_likehood_score/src/mpnn_scores_to_csv.py')
+                cmd = (f"python3 {self.get_abs_path(script)} "
+                       f"--mpnn_root {fa_root} --out_dir {csv_dir}")
+                self.run_command(cmd, self.envs['base'])
 
         self._cleanup("esm_done")
 
@@ -1122,7 +1137,7 @@ class UnifiedPipeline:
     def _predict_af3(self):
         logging.info("--- Prediction: AF3 ---")
         round_dir = self.get_round_dir()
-        csv_dir = os.path.join(round_dir, "esm_out", "log_likehood_score_seq")
+        csv_dir = self.scores_csv_dir(round_dir)
         count = self.config['structure_prediction']['target_count']
         json_dir = os.path.join(round_dir, f"top{count}_json")
         cif_dir = json_dir + "_cifs"
@@ -1152,7 +1167,7 @@ class UnifiedPipeline:
     def _predict_px(self):
         logging.info("--- Prediction: Protenix ---")
         round_dir = self.get_round_dir()
-        csv_dir = os.path.join(round_dir, "esm_out", "log_likehood_score_seq")
+        csv_dir = self.scores_csv_dir(round_dir)
         count = self.config['structure_prediction']['target_count']
         json_dir = os.path.join(round_dir, f"top{count}_json")
         cif_dir = json_dir + "_cifs"

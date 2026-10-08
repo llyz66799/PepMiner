@@ -1,0 +1,196 @@
+# ============================================================
+# PepMiner - annotated configuration template
+# Copy this file, fill in the <PLACEHOLDER>s, then run:
+#   python pipeline.py --config config/my_config.yaml
+# ============================================================
+
+workflow:
+  backbone_tool: "af3"        # "af3" | "px" | "" (RFdiffusion only)
+  prediction_tool: "af3"      # "af3" | "px"
+  use_rfd3: false
+
+# ------------------------------------------------------------
+# Paths
+# ------------------------------------------------------------
+conda_path: "<PATH_TO>/miniconda3/bin/activate"
+work_dir: "<OUTPUT_ROOT>"     # NEW runs only. Never point this at a
+                              # read-only tree - safety.forbidden_roots below
+                              # refuses the run if you do.
+
+inputs:
+  protein_id: "<RUN_NAME>"    # output goes to <work_dir>/<RUN_NAME>/
+  # patterns: ids + X{a-b} patterns; "id" becomes part of the G0 id segment
+  patterns: "<PATH>/design_pep_X_patterns_10_15.json"
+  rfd3_json: ""               # optional RFdiffusion task json (round 1)
+  af3_msa_json: "<PATH>/af3_msa.json"   # AF3 MSA template (from step 1 of README)
+  px_msa_json: ""
+
+tools:
+  af3_run: "tools/af3/run_alphafold.py"
+  af3_model_dir: "<PATH_TO>/af3/Parameters"
+  af3_db_dir: "<PATH_TO>/af3/databases"
+  mpnn_base: "tools/mpnn"
+  esm_if_dir: "tools/esm_if/examples/inverse_folding"
+  rfd3_ckpt: "tools/rfd3/checkpoint/rfd3_latest.ckpt"
+
+scripts:                      # usually leave as-is
+  msa:
+    af3_get_json: "backbone_design/af3/src/msa/get_protein_json.py"
+    af3_batch_msa: "backbone_design/af3/src/msa/batch_af3_msa.sh"
+    af3_extract_msa: "backbone_design/af3/src/msa/extract_af3_msa.py"
+    px_get_json: "backbone_design/px/src/gen_protein_json.py"
+  backbone:
+    af3_gen_json: "backbone_design/af3/src/gen_af3_backbone_json.py"
+    af3_batch: "backbone_design/af3/src/batch_af3_structure_conda.sh"
+    af3_get_pdb: "backbone_design/af3/src/get_pdb_backbone.py"
+    px_gen_json: "backbone_design/px/src/gen_px_backbone_json.py"
+    px_batch: "backbone_design/px/src/batch_px_ft_structure_conda.sh"
+    px_get_pdb: "backbone_design/px/src/get_px_pdb.py"
+  rfd3:
+    split_json: "backbone_design/rfd3/src/split_json.py"
+    run_rfd3: "backbone_design/rfd3/src/run_rfd3.sh"
+    get_pdb: "backbone_design/rfd3/src/get_rfd3_pdb.py"
+  sequence_design: "sequence_design/src/batch_run_mpnn.py"
+  esm_scoring: "filter/log_likehood_score/src/run_esm_scoring.py"
+  structure_predict:
+    af3_gen_json: "structure_predict/af3/src/gen_af3_json_from_csv.py"
+    af3_batch: "structure_predict/af3/src/batch_af3_structure_conda.sh"
+    px_gen_json: "structure_predict/px/src/gen_px_json_from_csv.py"
+    px_batch: "structure_predict/px/src/batch_px_structure_conda.sh"
+  filter:
+    af3_get_iptm: "filter/af3_iptm/src/get_iptm_pdb.py"
+    af3_pdb_mask: "filter/af3_iptm/src/pdb_to_json_mask.py"
+    af3_align: "filter/af3_iptm/src/batch_align_update.py"
+    px_get_iptm: "filter/px_iptm/src/get_iptm_pdb.py"
+    px_pdb_mask: "filter/px_iptm/src/pdb_to_json_mask.py"
+    px_align: "filter/px_iptm/src/batch_align_update.py"
+  cleanup: "scripts/cleanup.py"
+
+envs:
+  af3: "pm_af3"
+  px: "pm_px"
+  rfd3: "pm_rfd3"
+  mlfold: "pm_mlfold"
+  inverse: "pm_inverse"
+  base: "pm_base"
+
+gpu_ids: "0,1"
+tasks_per_gpu: 2
+
+# ------------------------------------------------------------
+# Identity: immutable lineage ids
+#   <tag>-<pattern>.R1_0007.R2_0002
+#   tag          from the patterns filename (or patterns_tag below)
+#   R{n}_{serial} per-generation round + per-round serial (never reused)
+#   backbone batch (which generated json) is recorded exactly in
+#   registry.csv's backbone_job column, e.g. 10_15-pep1_b07
+# ------------------------------------------------------------
+identity:
+  patterns_tag: ""       # empty -> derived from the patterns filename
+  serial_width: 4
+  batch_width: 2
+  rfd3_template_key: ""
+
+# ------------------------------------------------------------
+# Storage: tiered automatic cleanup (new runs only)
+#   minimal     ~89% of a run's bytes: never-read AF3 json classes,
+#               mpnn jsonl, raw ESM csv, raw MSA job dir
+#   standard    + sample cifs after conversion, prediction job dirs
+#               shrunk to model.cif/summary/ranking after filtering,
+#               rfd3 gz + temp jsons
+#   aggressive  + prediction/backbone guard cifs, optional history_pdb
+#               pruning (gives up re-filter / re-conversion ability)
+# ------------------------------------------------------------
+storage:
+  cleanup:
+    enabled: true
+    tier: standard
+    run_inside_batch: true
+    report: "cleanup_report.jsonl"
+    history_pdb_prune: false
+    overrides: {}
+    unsafe_prune_sample_cifs_in_job: false
+
+# ------------------------------------------------------------
+# Safety: the pipeline refuses to run when the output dir is inside
+# any forbidden root; cleanup CLI refuses unmarked trees, symlinks and
+# partial job dirs regardless.
+# ------------------------------------------------------------
+safety:
+  forbidden_roots: []      # ALWAYS list read-only trees here, e.g.
+                           # ["/path/to/read-only-original"]
+  run_lock: true
+
+# ------------------------------------------------------------
+# Downstream screening (optional): Rosetta dG + EHIGN affinity +
+# ipTM -> total_rank + sequence clustering, via screening/.
+#   integrated: enabled=true runs it automatically after the design loop
+#   standalone: python3 scripts/run_screening.py --project-out-dir <run>
+# envs must exist: pm_ehign (EHIGN role) and pm_base (rosetta/pymol/base).
+# ------------------------------------------------------------
+screening:
+  enabled: false
+  source: final            # final pool (result_final_*) | history (history_pdb/)
+  output_subdir: screening # results live in <project>/<output_subdir>/
+  run: true                # false = generate the filter config only
+  envs: {rosetta: pm_base, pymol: pm_base, ehign: pm_ehign, base: pm_base}
+  rosetta: {n_repeats: 3, num_workers: 16, max_iter: 1000}
+  ehign: {device: cuda:0, batch_size: 128, num_process: 16}
+  clustering: {method: kmeans, min_k: 2, max_k: 12}
+
+msa:
+  output_dir: "Protein_msa"
+
+backbone:
+  defaults:
+    file_count: 2
+    seed_count: 1
+  rounds:
+    1: {file_count: 50, seed_count: 1}
+  rfd3:
+    defaults:
+      n_batches: 1
+      batch_size: 5
+    rounds:
+      1: {n_batches: 50, batch_size: 5}
+
+sequence_design:
+  defaults:
+    num_seqs: 2
+    temp: 0.1
+    batch_size: 10
+    chain: "A"
+  rounds:
+    1: {num_seqs: 100, batch_size: 10, temp: 1.0}
+    2: {num_seqs: 100, batch_size: 10, temp: 0.8}
+
+esm_scoring:
+  chain: "A"
+
+structure_prediction:
+  target_count: 200
+
+filter:
+  keep_initial_fixed_residues: true
+  design_iptm_threshold:
+    initial: 0.3
+    enabled: true
+    rate: 0.1
+    max: 0.85
+  mask_ratio:
+    initial: 0.7
+    enabled: false
+    rate: 0.1
+    max: 1.0
+  sub_pool_limit:
+    initial: 80.0
+    enabled: false
+    rate: 0.05
+    max: 95.0
+  plddt_mask_type: "ca"
+  binder_chain: "A"
+  af3_receptor_chain: "B"
+  px_receptor_chain: "B"
+  final_iptm_threshold: 0.85
+  target_count_total: 100
+  max_rounds: 10

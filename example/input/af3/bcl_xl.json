@@ -1,0 +1,15 @@
+{
+  "name": "",
+  "modelSeeds": [],
+  "sequences": [
+  {
+    "protein": {
+      "id": "B",
+      "sequence": "MSQSNRELVVDFLSYKLSQKGYSWSQFSDVEENRTEAPEGTESEAVKQALREAGDEFELRYRRAFSDLTSQLHITPGTAYQSFEQVVNELFRDGVNWGRIVAFFSFGGALCVESVDKEMQVLVSRIAAWMATYLNDHLEPWIQENGGWDTFVELYGNNAAAESRKGQER"  
+      }
+  }
+  ],
+  "bondedAtomPairs": [],
+  "dialect": "alphafold3",
+  "version": 1
+}

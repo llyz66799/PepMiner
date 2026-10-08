@@ -82,9 +82,7 @@ CONDA_BASE="$(conda info --base)"
 # Create tools directory if not exists
 mkdir -p ./tools
 
-# Function to check and create conda env. An env is only considered healthy if
-# it is listed AND has a working bin/python; a half-removed env (leftover
-# directory after `conda remove --all`) is cleaned up and recreated.
+# Function to check and create conda env (broken leftover envs are recreated)
 create_env() {
     ENV_NAME=$1
     PYTHON_VER=$2
@@ -168,9 +166,7 @@ cd ./tools/af3
 # Installing the package itself
 uv pip install -e .
 
-# Build intermediate data (CCD pickles used at import time). This is NOT the
-# database download; it always has to run - even when existing databases are
-# linked via --af3-db.
+# Build intermediate data (CCD pickles) required at import time
 build_data
 
 # Sequence databases (~600 GB, ~45 min). Skipped when an existing copy was
@@ -270,7 +266,8 @@ create_env "pm_inverse" "3.9"
 conda activate pm_inverse
 conda install pytorch==1.13.0 torchvision==0.14.0 torchaudio==0.13.0 pytorch-cuda=11.7 -c pytorch -c nvidia -y
 conda install pyg -c pyg -c conda-forge -y
-python -m pip install biotite
+conda remove -n pm_inverse numpy numpy-base --force-remove -y 2>/dev/null || true
+python -m pip install "biotite==0.38.0"
 python -m pip install "numpy==1.24"
 python -m pip install pandas
 python -m pip install git+https://github.com/facebookresearch/esm.git

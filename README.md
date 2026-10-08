@@ -113,7 +113,7 @@ Patterns files define the designable regions of the binder:
 
 ```json
 [ {"id": "pep1", "pattern": "X{10-15}"} ]                 // free 10–15-mer
-[ {"id": "pep1", "pattern": "EVQ...X{8-12}WVRQ...X{6-18}..."} ]   // scaffolded design
+[ {"id": "pep1", "pattern": "EVQX{8-12}WVRQX{2-5}"} ]   // scaffolded design
 ```
 
 ## Usage

@@ -1,0 +1,67 @@
+# Pipeline Configuration
+# Use absolute paths for production, or relative to workspace for local testing.
+
+project:
+  name: ""
+  # Standardized input names
+  pdb_dir: ""
+  
+  # iPTM CSV configuration (AF3 history)
+  iptm_csv:
+    path: ""
+    # Essential column names for merging
+    filename_col: "filename" 
+    iptm_col: "iptm"
+    
+  output_path: "filter_output"
+
+# Conda environment names
+environments:
+  rosetta: "pm_base"
+  pymol: "pm_base"
+  ehign: "pm_ehign"
+  base: "pm_base"
+
+# Step 1: Rosetta Binding Energy (dG) Calculation
+rosetta:
+  n_repeats: 3
+  num_workers: 64
+  max_iter: 1000
+
+# Step 2: PyMol Processing (Structure Clean & Sequence Extraction)
+pymol:
+  ligand_chain: "A"
+
+# Step 3: EHIGN Binding Affinity Prediction
+ehign:
+  model_path: "tools/EHIGN_PLA/model/finetune_v2.pt"
+  device: "cuda:0"
+  batch_size: 128
+  num_process: 128
+
+# Step 4: Merging and Ranking Configuration
+analysis:
+  # Define metrics to merge and their sort order
+  metrics:
+    rosetta_energy:
+      filename_col: "PDB File"
+      value_col: "Relaxed Energy (Min)"
+      order: "ascending"
+    affinity:
+      filename_col: "pdbid"
+      value_col: "affinity_pred"
+      order: "descending"
+    iptm:
+      filename_col: "filename"
+      value_col: "iptm"
+      order: "descending"
+
+  # Clustering & Dimensionality Reduction settings
+  clustering:
+    # Selected method: 'hdbscan' or 'kmeans'
+    method: "kmeans"
+    seq_col: "sequence_affinity"
+    rank_col: "total_rank"
+    min_k: 2
+    max_k: 12
+    jitter_scale: 0.03

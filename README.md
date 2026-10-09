@@ -108,14 +108,14 @@ Start from the annotated `config/config_template.yaml`; key sections:
 | `backbone`, `sequence_design`, `structure_prediction`, `filter` | per-round design parameters (counts, temperatures, top-N, thresholds, masking) |
 | `esm_scoring` | candidate ranking: `enabled` (false = ProteinMPNN scores; true = ESM-IF rescoring), `chain` |
 | `storage.cleanup` | tiered cleanup: `minimal` / `standard` / `aggressive` (+ overrides) |
-| `safety` | `forbidden_roots` (trees the pipeline refuses to write into) |
+| `safety` | `forbidden_roots` (trees the pipeline refuses to write into) |https://github.com/llyz66799/PepMiner/blob/main/README.md
 | `screening` | screening: `enabled`, `source` (`final`/`history`), env names, parameters |
 
 Patterns files define the designable regions of the binder:
 
 ```json
 [ {"id": "pep1", "pattern": "X{10-15}"} ]                 // free 10–15-mer
-[ {"id": "pep1", "pattern": "EVQ...X{8-12}WVRQ...X{6-18}..."} ]   // scaffolded design
+[ {"id": "pep1", "pattern": "EVQX{8-12}WVRQX{6-7}"} ]   // scaffolded design
 ```
 
 ## Usage

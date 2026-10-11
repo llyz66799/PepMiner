@@ -158,7 +158,7 @@ sequence_design:
   defaults:
     num_seqs: 2
     temp: 0.1
-    batch_size: 10
+    batch_size: 2
     chain: "A"
   rounds:
     1: {num_seqs: 100, batch_size: 10, temp: 1.0}

@@ -6,6 +6,10 @@ ProteinMPNN writes into its FASTA headers and emits one CSV per FASTA file::
 
     <out_dir>/<bucket>/<fasta_stem>_seq_scores.csv    # id, sequence, log_likelihood
 
+ProteinMPNN's ``score`` is a negative log-likelihood (lower = better), while
+the downstream selector ranks the ``log_likelihood`` column in descending
+order. The score is therefore negated here so that higher remains better.
+
 Row ids follow the same grammar as the ESM-IF path
 (``<fasta_stem>_sample_<i>``, FASTA record order), so the downstream top-N
 selector works unchanged.
@@ -40,9 +44,12 @@ def parse_fasta_records(path):
     return records
 
 
-def score_of(header):
+def log_likelihood_of(header):
+    """Negated MPNN score: ProteinMPNN reports negative log-likelihood."""
     match = SCORE_RE.search(header)
-    return match.group(1) if match else ""
+    if not match:
+        return ""
+    return "{0:.4f}".format(-float(match.group(1)))
 
 
 def main():
@@ -70,7 +77,7 @@ def main():
             writer = csv.writer(handle)
             writer.writerow(["id", "sequence", "log_likelihood"])
             for i, (header, sequence) in enumerate(records):
-                writer.writerow(["{0}_sample_{1}".format(stem, i), sequence, score_of(header)])
+                writer.writerow(["{0}_sample_{1}".format(stem, i), sequence, log_likelihood_of(header)])
         written += 1
 
     print("MPNN score CSVs written: {0} files -> {1}".format(written, args.out_dir))

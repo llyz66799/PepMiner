@@ -80,7 +80,7 @@ To be obtained separately:
 
 | item | note |
 |---|---|
-| AlphaFold3 model parameters | gated download from Google, place under `tools/af3/Parameters` |
+| AlphaFold3 model parameters | gated [download](https://storage.googleapis.com/alphafold3/af3.bin.zst) from Google, place under `tools/af3/Parameters` |
 | PyRosetta license | free for non-commercial use (https://www.pyrosetta.org) |
 | EHIGN-PLA | not required — code and trained weights are bundled (`screening/tools/EHIGN_PLA`, MIT) |
 

@@ -281,6 +281,10 @@ create_env "pm_base" "3.11"
 
 conda activate pm_base
 python -m pip install pandas tqdm pyyaml biopython
+# GNU parallel is required by the RFdiffusion launcher
+# (backbone_design/rfd3/src/run_rfd3.sh). It must be in pm_base because the
+# pipeline process runs there and invokes `parallel` before activating pm_rfd3.
+conda install -c conda-forge parallel -y
 conda install -c conda-forge pymol-open-source -y
 conda deactivate
 

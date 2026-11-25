@@ -294,9 +294,24 @@ def main():
                     stats["failed"] += 1
 
     if stats["missing_pattern"] > 0:
-        print(f"[FATAL] {stats['missing_pattern']} PDB files have no matching pattern id - "
-              f"id drift between stages. Nothing written. Check pdb_next names vs patterns json.")
-        sys.exit(2)
+            print(
+                f"[WARN] {stats['missing_pattern']} PDB files have no matching pattern id; "
+                "these are candidates skipped by pdb_to_json_mask (typically high average "
+                "pLDDT >= avg_limit) and are excluded from next-round RFdiffusion."
+            )
+
+        if not pattern_map:
+            print(
+                "[WARN] pattern json is empty (all candidates skipped by pLDDT); "
+                "writing empty RFdiffusion output."
+            )
+        
+        elif stats["success"] == 0:
+            print(
+                "[FATAL] pattern json has ids but none matched the PDB names - "
+                "id drift between stages."
+            )
+            sys.exit(2)
 
     with open(args.output_json, 'w') as f:
         json.dump(final_output_data, f, indent=4)

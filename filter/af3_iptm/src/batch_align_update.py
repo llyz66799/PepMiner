@@ -293,7 +293,7 @@ def main():
                 else:
                     stats["failed"] += 1
 
-    if stats["missing_pattern"] > 0:
+        if stats["missing_pattern"] > 0:
             print(
                 f"[WARN] {stats['missing_pattern']} PDB files have no matching pattern id; "
                 "these are candidates skipped by pdb_to_json_mask (typically high average "

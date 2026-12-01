@@ -129,10 +129,13 @@ def process_sequence_logic(residues, mask_ratio, avg_limit, sub_pool_limit):
             candidates.append((i, res['b_factor']))
 
     if not candidates:
-        print(f"  > No residues < {sub_pool_limit}, returning original seq.")
-        return "".join([r['aa'] for r in residues])
+        print(f"  > No residues < {sub_pool_limit}, skipping this design.")
+        return None
 
     num_to_mask = int(math.ceil(len(candidates) * mask_ratio))
+    if num_to_mask <= 0:
+        print(f"  > n_mask = 0, skipping this design.")
+        return None
     candidates_sorted = sorted(candidates, key=lambda x: x[1])
     indices_to_mask = set(item[0] for item in candidates_sorted[:num_to_mask])
 
@@ -399,6 +402,7 @@ def main():
             skipped_count += 1
             continue
 
+        original_seq = "".join(r['aa'] for r in residues)
         masked_seq = process_sequence_logic(residues, args.mask_ratio, args.avg_limit, args.sub_pool_limit)
 
         if masked_seq:
@@ -425,6 +429,11 @@ def main():
                                 "{0}.json".format(ancestor.get("backbone_job")),
                             )
                             masked_seq = apply_backbone_constraints(masked_seq, json_path, args.chain)
+
+            if masked_seq == original_seq:
+                print(f"  > Masked sequence equals original, skipping: {sample_id}")
+                skipped_count += 1
+                continue
 
             results.append({"id": sample_id, "pattern": masked_seq})
             saved_count += 1
